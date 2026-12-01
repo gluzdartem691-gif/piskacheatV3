@@ -1,0 +1,244 @@
+-- Swin & Jack | Jailbreak Mega-Farm v2 (Car Steal + Teleport Rob)
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local LocalPlayer = Players.LocalPlayer
+
+-- Безопасное создание GUI
+local gui = Instance.new("ScreenGui")
+gui.Name = "SwinMegaFarmV2"
+gui.ResetOnSpawn = false
+gui.Parent = game:GetService("CoreGui")
+
+local Main = Instance.new("Frame")
+Main.Size = UDim2.new(0, 260, 0, 420)
+Main.Position = UDim2.new(0.5, -130, 0.5, -210)
+Main.BackgroundColor3 = Color3.fromRGB(15, 15, 15)
+Main.BorderSizePixel = 0
+Main.Active = true
+Main.Draggable = true
+Main.Parent = gui
+
+local Title = Instance.new("TextLabel")
+Title.Size = UDim2.new(1, 0, 0, 35)
+Title.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
+Title.Text = "Jailbreak | Swin & Jack MEGA"
+Title.TextColor3 = Color3.fromRGB(255, 50, 50)
+Title.Font = Enum.Font.SourceSansBold
+Title.TextSize = 16
+Title.Parent = Main
+
+-- Переменные
+local GodMode = false
+local SpeedHack = false
+local KillAura = false
+local SelectedTarget = "Bank" -- По умолчанию
+local TargetPositions = {
+    ["Bank"] = Vector3.new(-240, 15, -65),
+    ["Jewelry"] = Vector3.new(-105, 15, 10),
+    ["Museum"] = Vector3.new(250, 15, -35),
+    ["Oil Rig"] = Vector3.new(-2050, 140, 2050) -- Вышка (координаты могут немного плавать)
+}
+
+-- Функция создания кнопок
+local function CreateToggle(name, yPos, default, callback)
+    local Btn = Instance.new("TextButton")
+    Btn.Size = UDim2.new(0.9, 0, 0, 30)
+    Btn.Position = UDim2.new(0.05, 0, 0, yPos)
+    Btn.BackgroundColor3 = default and Color3.fromRGB(0, 150, 70) or Color3.fromRGB(150, 0, 0)
+    Btn.Text = name .. ": " .. (default and "ON" or "OFF")
+    Btn.TextColor3 = Color3.fromRGB(255, 255, 255)
+    Btn.Font = Enum.Font.SourceSansBold
+    Btn.TextSize = 14
+    Btn.Parent = Main
+    local state = default
+    Btn.MouseButton1Click:Connect(function()
+        state = not state
+        Btn.BackgroundColor3 = state and Color3.fromRGB(0, 150, 70) or Color3.fromRGB(150, 0, 0)
+        Btn.Text = name .. ": " .. (state and "ON" or "OFF")
+        callback(state)
+    end)
+end
+
+-- Кнопки фич
+CreateToggle("God Mode", 45, GodMode, function(s) GodMode = s end)
+CreateToggle("Speed Hack", 80, SpeedHack, function(s) 
+    SpeedHack = s 
+    if LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("Humanoid") then
+        LocalPlayer.Character.Humanoid.WalkSpeed = s and 60 or 16
+    end
+end)
+CreateToggle("Kill Aura / Arrest", 115, KillAura, function(s) KillAura = s end)
+
+-- Разделитель
+local Label = Instance.new("TextLabel")
+Label.Size = UDim2.new(0.9, 0, 0, 20)
+Label.Position = UDim2.new(0.05, 0, 0, 150)
+Label.BackgroundTransparency = 1
+Label.Text = "--- ВЫБЕРИ ЦЕЛЬ ДЛЯ УГОНА ---"
+Label.TextColor3 = Color3.fromRGB(200, 200, 200)
+Label.Font = Enum.Font.SourceSansBold
+Label.TextSize = 12
+Label.Parent = Main
+
+-- Кнопки выбора цели
+local function CreateTargetBtn(name, yPos)
+    local Btn = Instance.new("TextButton")
+    Btn.Size = UDim2.new(0.45, 0, 0, 25)
+    Btn.Position = UDim2.new(0.05, 0, 0, yPos)
+    Btn.BackgroundColor3 = Color3.fromRGB(60, 60, 60)
+    Btn.Text = name
+    Btn.TextColor3 = Color3.fromRGB(255, 255, 255)
+    Btn.Font = Enum.Font.SourceSans
+    Btn.TextSize = 12
+    Btn.Parent = Main
+    Btn.MouseButton1Click:Connect(function()
+        SelectedTarget = name
+        Btn.BackgroundColor3 = Color3.fromRGB(255, 150, 0) -- Оранжевый при выборе
+        task.wait(0.2)
+        Btn.BackgroundColor3 = Color3.fromRGB(60, 60, 60)
+    end)
+end
+
+CreateTargetBtn("Bank", 175)
+CreateTargetBtn("Jewelry", 175 + 0) -- Вторая кнопка не влезла, сделаем в два ряда
+-- Переделаем в два ряда
+Main.Size = UDim2.new(0, 260, 0, 450)
+local function CreateTargetBtn2(name, xPos, yPos)
+    local Btn = Instance.new("TextButton")
+    Btn.Size = UDim2.new(0.42, 0, 0, 25)
+    Btn.Position = UDim2.new(xPos, 0, 0, yPos)
+    Btn.BackgroundColor3 = Color3.fromRGB(60, 60, 60)
+    Btn.Text = name
+    Btn.TextColor3 = Color3.fromRGB(255, 255, 255)
+    Btn.Font = Enum.Font.SourceSans
+    Btn.TextSize = 12
+    Btn.Parent = Main
+    Btn.MouseButton1Click:Connect(function()
+        SelectedTarget = name
+        Btn.BackgroundColor3 = Color3.fromRGB(255, 150, 0)
+        task.wait(0.2)
+        Btn.BackgroundColor3 = Color3.fromRGB(60, 60, 60)
+    end)
+end
+-- Очистим старые кнопки выбора цели (просто перезапишем)
+for _, child in pairs(Main:GetChildren()) do
+    if child:IsA("TextButton") and child.Text == "Bank" then child:Destroy() end
+end
+
+CreateTargetBtn2("Bank", 0.05, 175)
+CreateTargetBtn2("Jewelry", 0.53, 175)
+CreateTargetBtn2("Museum", 0.05, 205)
+CreateTargetBtn2("Oil Rig", 0.53, 205)
+
+-- Кнопка МЕГА-УГОНА
+local StealBtn = Instance.new("TextButton")
+StealBtn.Size = UDim2.new(0.9, 0, 0, 40)
+StealBtn.Position = UDim2.new(0.05, 0, 0, 245)
+StealBtn.BackgroundColor3 = Color3.fromRGB(200, 0, 200)
+StealBtn.Text = "УГНАТЬ ТАЧКУ И В ТЕЛЕПОРТ"
+StealBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+StealBtn.Font = Enum.Font.SourceSansBold
+StealBtn.TextSize = 14
+StealBtn.Parent = Main
+
+-- Логика МЕГА-УГОНА
+local function GetClosestVehicle()
+    local closest = nil
+    local dist = math.huge
+    local char = LocalPlayer.Character
+    if not char or not char:FindFirstChild("HumanoidRootPart") then return nil end
+    local hrp = char.HumanoidRootPart
+    
+    for _, v in pairs(workspace:GetDescendants()) do
+        if v:IsA("VehicleSeat") then
+            local vehicleModel = v.Parent
+            if vehicleModel and vehicleModel:FindFirstChild("DriveSeat") then
+                local seat = vehicleModel.DriveSeat
+                local d = (hrp.Position - seat.Position).Magnitude
+                if d < dist then
+                    dist = d
+                    closest = seat
+                end
+            end
+        end
+    end
+    return closest
+end
+
+StealBtn.MouseButton1Click:Connect(function()
+    local targetPos = TargetPositions[SelectedTarget]
+    if not targetPos then return end
+    
+    local char = LocalPlayer.Character
+    local seat = GetClosestVehicle()
+    
+    if seat then
+        -- Телепорт в тачку
+        if char and char:FindFirstChild("HumanoidRootPart") then
+            char.HumanoidRootPart.CFrame = seat.CFrame
+            task.wait(0.5)
+            
+            -- Телепорт тачки на цель (мгновенный)
+            local vehicle = seat.Parent
+            if vehicle and vehicle.PrimaryPart then
+                vehicle:SetPrimaryPartCFrame(CFrame.new(targetPos))
+            elseif vehicle then
+                seat.CFrame = CFrame.new(targetPos)
+            end
+            
+            task.wait(0.5)
+            -- Выходим из тачки для ограбления
+            if char and char:FindFirstChild("Humanoid") then
+                char.Humanoid.Sit = false
+            end
+        end
+    else
+        -- Если тачки нет, просто телепортируемся
+        if char and char:FindFirstChild("HumanoidRootPart") then
+            char.HumanoidRootPart.CFrame = CFrame.new(targetPos)
+        end
+    end
+end)
+
+-- Кнопка АВТО-ОГРАБЛЕНИЕ (вкл/выкл)
+local RobLoop = false
+CreateToggle("Auto-Rob (Клик по кнопкам)", 300, RobLoop, function(s) RobLoop = s end)
+
+-- Основной цикл
+task.spawn(function()
+    while task.wait(0.2) do
+        local char = LocalPlayer.Character
+        if char then
+            local hrp = char:FindFirstChild("HumanoidRootPart")
+            local humanoid = char:FindFirstChild("Humanoid")
+            
+            if GodMode and humanoid then
+                humanoid.Health = humanoid.MaxHealth
+            end
+            if SpeedHack and humanoid then
+                humanoid.WalkSpeed = 60
+            end
+            
+            -- Kill Aura
+            if KillAura and hrp then
+                for _, p in pairs(Players:GetPlayers()) do
+                    if p ~= LocalPlayer and p.Character and p.Character:FindFirstChild("HumanoidRootPart") then
+                        if (hrp.Position - p.Character.HumanoidRootPart.Position).Magnitude < 25 then
+                            local tool = char:FindFirstChildWhichIsA("Tool")
+                            if tool then tool:Activate() end
+                        end
+                    end
+                end
+            end
+            
+            -- Авто-ограбление (если стоим в зоне, активируем C4 или ключ)
+            if RobLoop and hrp then
+                local tool = char:FindFirstChildWhichIsA("Tool")
+                if tool then
+                    -- Спамим активацией (для взрыва дверей или сбора)
+                    tool:Activate()
+                end
+            end
+        end
+    end
+end)
